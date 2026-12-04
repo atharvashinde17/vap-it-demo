@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VAP-IT Person Re-ID Demo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%94%8D%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Interactive demo of VAP-IT, visibility-aware part-level instruction tuning for instruction-guided person re-identification, compared with the Instruct-ReID baseline on Market-1501.">
+<style>
+  :root {
+    --bg: #f6f7fb; --panel: #ffffff; --ink: #161a23; --muted: #5d6577; --line: #e3e6ee;
+    --accent: #4f46e5; --accent-soft: #eef0ff; --ok: #16a34a; --bad: #dc2626; --shadow: 0 1px 3px rgba(20,24,40,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1218; --panel: #171b24; --ink: #e8eaf0; --muted: #9aa3b5; --line: #2a3040;
+      --accent: #8b85ff; --accent-soft: #232347; --ok: #22c55e; --bad: #f87171; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 40px 0 8px; }
+  .kicker { color: var(--accent); font-weight: 600; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; }
+  h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.15; margin: 6px 0 10px; }
+  .lede { color: var(--muted); max-width: 760px; margin: 0; }
+  .links { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 0; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
+         background: var(--panel); color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14px; box-shadow: var(--shadow); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  section { margin: 34px 0; }
+  h2 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 15px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); }
+  /* query picker */
+  .picker { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
+  .q { border: 2px solid transparent; border-radius: 10px; padding: 4px; background: none; cursor: pointer; color: var(--muted); font: inherit; font-size: 12px; }
+  .q img { width: 100%; aspect-ratio: 1 / 2; object-fit: cover; border-radius: 6px; display: block; background: var(--line); }
+  .q[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+  .q:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 16px 0 4px; color: var(--muted); font-size: 14px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: var(--panel); color: var(--ink); padding: 6px 12px; cursor: pointer; font: inherit; font-size: 14px; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  /* results */
+  .result-layout { display: grid; grid-template-columns: 150px 1fr; gap: 18px; margin-top: 14px; }
+  .query-card img { width: 100%; aspect-ratio: 1 / 2; object-fit: cover; border-radius: 8px; border: 3px solid var(--accent); }
+  .query-card .cap { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .row { margin-bottom: 16px; }
+  .row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .row-head strong { font-size: 15px; }
+  .row-head span { color: var(--muted); font-size: 13px; }
+  .gallery { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; }
+  .gallery.k5 { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 520px; }
+  .hit { position: relative; }
+  .hit img { width: 100%; aspect-ratio: 1 / 2; object-fit: cover; border-radius: 6px; border: 3px solid; display: block; background: var(--line); }
+  .hit.ok img { border-color: var(--ok); } .hit.bad img { border-color: var(--bad); }
+  .hit .rank { position: absolute; top: 4px; left: 4px; background: rgba(0,0,0,.65); color: #fff; font-size: 11px; padding: 1px 5px; border-radius: 4px; }
+  .hit .meta { font-size: 11px; color: var(--muted); text-align: center; margin-top: 3px; line-height: 1.3; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin-top: 4px; flex-wrap: wrap; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; border: 3px solid; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  /* tables and cards */
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.ours td { font-weight: 600; }
+  .table-scroll { overflow-x: auto; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
+  .step b { display: block; margin-bottom: 4px; }
+  .step p { margin: 0; color: var(--muted); font-size: 14px; }
+  .step .n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+             font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .two .panel p { margin: 0 0 8px; color: var(--muted); font-size: 15px; }
+  .two .panel h3 { margin: 0 0 8px; font-size: 17px; }
+  code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  footer { color: var(--muted); font-size: 13px; padding: 24px 0 40px; border-top: 1px solid var(--line); margin-top: 40px; }
+  @media (max-width: 860px) {
+    .picker { grid-template-columns: repeat(4, 1fr); }
+    .result-layout { grid-template-columns: 1fr; }
+    .query-card { max-width: 120px; }
+    .gallery { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .steps, .two { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">B.Tech project · Person re-identification</div>
+    <h1>VAP-IT: Visibility-Aware Part-Level Instruction Tuning</h1>
+    <p class="lede">Given a photo of a person, re-identification finds other images of the same person taken by
+      different cameras. VAP-IT extends the Instruct-ReID model with soft body-part assignment, part visibility
+      and per-part instruction editing. Pick a person below to compare its results with the baseline.</p>
+    <div class="links">
+      <a class="btn primary" href="#try">Try the demo</a>
+      <a class="btn" href="#bench">Benchmark results</a>
+      <a class="btn" href="#live">Live camera demo</a>
+    </div>
+  </header>
+
+  <section aria-labelledby="try">
+    <h2 id="try">Try it: search for a person</h2>
+    <p class="sub">8 query people from the Market-1501 test set, searched among <span id="gsize">311</span> gallery
+      images. Identities in the test set were never seen in training.</p>
+    <div class="panel">
+      <div class="picker" id="picker" role="group" aria-label="Query person"></div>
+      <div class="controls">
+        <span>Show</span>
+        <div class="seg" id="kseg" role="group" aria-label="Number of results">
+          <button type="button" data-k="5" aria-pressed="false">Top 5</button>
+          <button type="button" data-k="10" aria-pressed="true">Top 10</button>
+        </div>
+        <div class="legend">
+          <span><span class="sw" style="border-color:var(--ok)"></span>same person</span>
+          <span><span class="sw" style="border-color:var(--bad)"></span>different person</span>
+        </div>
+      </div>
+      <div class="result-layout">
+        <div class="query-card" id="query"></div>
+        <div id="rows"></div>
+      </div>
+      <p class="note">Ranking uses the squared Euclidean distance of the 1536-d features, exactly as in the evaluation;
+        gallery images of the query person from the query's own camera are excluded. The match score is a cosine
+        similarity after subtracting the mean Market-1501 feature (0.70 or more is a confident match). All results
+        were computed once by the real models and saved into this page.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="bench">
+    <h2 id="bench">Benchmark results</h2>
+    <p class="sub">Full test sets, same training recipe for every model (1 × A100, 24k iterations). On these
+      benchmarks VAP-IT is statistically level with the baseline: their instruction is one fixed sentence,
+      so the instruction path that VAP-IT adds has no information to use.</p>
+    <div class="panel table-scroll">
+      <table>
+        <thead><tr><th>Model</th><th class="num">CUHK03 mAP</th><th class="num">CUHK03 R1</th>
+          <th class="num">Market-1501 mAP</th><th class="num">Market-1501 R1</th></tr></thead>
+        <tbody>
+          <tr><td>Instruct-ReID paper (single task)</td><td class="num">83.3</td><td class="num">86.5</td><td class="num">92.3</td><td class="num">96.2</td></tr>
+          <tr><td>Baseline, retrained with our recipe</td><td class="num">87.3</td><td class="num">88.5</td><td class="num">92.9</td><td class="num">96.4</td></tr>
+          <tr class="ours"><td>VAP-IT (best configuration)</td><td class="num">87.2</td><td class="num">89.4</td><td class="num">92.9</td><td class="num">96.6</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Over 3 seeds on CUHK03: baseline 87.27 ± 0.15 mAP, VAP-IT 87.10 ± 0.10 mAP (not a significant
+        difference). On the 8-query sample above: <span id="sample-stats"></span>, too few queries to compare models.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="how">
+    <h2 id="how">How VAP-IT works</h2>
+    <p class="sub">Added on top of the Instruct-ReID model (ViT-B image encoder, ALBEF instruction encoder).</p>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><b>Soft part assignment</b><p>Each image patch is assigned to background or one of 6 horizontal body parts, starting from a stripe prior.</p></div>
+      <div class="step"><span class="n">2</span><b>Visibility</b><p>Each part gets a visibility score, so cropped or occluded parts can be switched off.</p></div>
+      <div class="step"><span class="n">3</span><b>Per-part instruction editing</b><p>Every part attends to the instruction through cross-attention, then a visibility gate weights it.</p></div>
+      <div class="step"><span class="n">4</span><b>Zero-initialised fusion</b><p>Gated parts are added to the global token through zero-initialised projections, so training starts exactly at the baseline.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="live">
+    <h2 id="live">Live camera demo</h2>
+    <div class="two">
+      <div class="panel">
+        <h3>What it does</h3>
+        <p>A webcam stream is processed with YOLOv8 person detection and ByteTrack tracking. Every tracked person is stored
+          with time, track and features, and any stored person can then be found again with a photo, by both models side by side.</p>
+        <p>It needs a GPU and a camera, so it runs on your own computer rather than on this page.</p>
+      </div>
+      <div class="panel">
+        <h3>Code</h3>
+        <p>The code (training, evaluation, and this live demo with one-click setup for Windows, Linux and macOS)
+          is in a private repository and available on request.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Atharva Shinde · School of Mathematics and Computer Science, IIT Goa · built on the official
+    <a href="https://github.com/hwz-zju/Instruct-ReID">Instruct-ReID</a> code.
+    Images: Market-1501 test set (Zheng et al., ICCV 2015), used for research only.
+  </footer>
+</div>
+
+<script>
+(async function () {
+  const $ = (s) => document.querySelector(s);
+  let data;
+  try {
+    data = await (await fetch("data.json")).json();
+  } catch (e) {
+    $("#rows").textContent = "Could not load the results (open this page through a web server, e.g. GitHub Pages).";
+    return;
+  }
+  const order = ["vapit", "base"];
+  let current = 0, k = 10;
+  $("#gsize").textContent = data.gallery_size;
+  $("#sample-stats").textContent = order.map((m) =>
+    `${data.models[m].label} ${data.models[m].sample_mAP.toFixed(1)} mAP`).join(", ");
+
+  const picker = $("#picker");
+  data.queries.forEach((q, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "q"; b.setAttribute("aria-pressed", i === 0);
+    b.innerHTML = `<img src="img/${q.img}" alt="Query person ID ${q.pid}" loading="lazy"><div>ID ${q.pid}</div>`;
+    b.onclick = () => { current = i; render(); };
+    picker.appendChild(b);
+  });
+  document.querySelectorAll("#kseg button").forEach((b) => b.onclick = () => { k = +b.dataset.k; render(); });
+
+  function render() {
+    picker.querySelectorAll(".q").forEach((b, i) => b.setAttribute("aria-pressed", i === current));
+    document.querySelectorAll("#kseg button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.k === k));
+    const q = data.queries[current];
+    $("#query").innerHTML = `<img src="img/${q.img}" alt="Query person ID ${q.pid}">
+      <div class="cap"><b>Query</b> · ID ${q.pid}<br>camera ${q.cam}</div>`;
+    $("#rows").innerHTML = order.map((m) => {
+      const r = q.results[m], top = r.top.slice(0, k);
+      const correct = top.filter((t) => t.correct).length;
+      const cells = top.map((t, i) => `<div class="hit ${t.correct ? "ok" : "bad"}">
+          <img src="img/${t.img}" alt="Rank ${i + 1}: ${t.correct ? "same person" : "different person, ID " + t.pid}">
+          <span class="rank">#${i + 1}</span>
+          <div class="meta">cam ${t.cam} · ${t.score.toFixed(2)}</div></div>`).join("");
+      return `<div class="row"><div class="row-head"><strong>${data.models[m].label}</strong>
+          <span>${correct} of ${top.length} correct · ${r.relevant} images of this person in the gallery · AP ${(100 * r.ap).toFixed(1)}</span></div>
+          <div class="gallery ${k === 5 ? "k5" : ""}">${cells}</div></div>`;
+    }).join("");
+  }
+  render();
+  // the images are tiny (~5 KB each): preload all of them so switching people is instant
+  const all = new Set(data.queries.flatMap((q) => order.flatMap((m) => q.results[m].top.map((t) => t.img))));
+  all.forEach((name) => { const im = new Image(); im.src = "img/" + name; });
+})();
+</script>
+</body>
+</html>
